@@ -39,9 +39,10 @@ async function open(key){ const b=await load(); const pt=await crypto.subtle.dec
 async function keyFrom(pass){ const b=await load(); const base=await crypto.subtle.importKey("raw",new TextEncoder().encode(pass),"PBKDF2",false,["deriveKey"]); return crypto.subtle.deriveKey({name:"PBKDF2",salt:d(b.salt),iterations:b.iter,hash:"SHA-256"},base,{name:"AES-GCM",length:256},true,["decrypt"]); }
 /* trip over: the page was locked with a private key (traveller's rule, 1 Dec 2026) – say so instead of asking for the travel passphrase */
 try{ const b0=await load(); if(b0&&b0.locked){ const t=document.querySelector("main p"); if(t) t.textContent=b0.note||"This trip has ended – the page is now private."; } }catch(e){}
-try{ const saved=localStorage.getItem("daybook_k"); if(saved){ const k=await crypto.subtle.importKey("jwk",JSON.parse(saved),{name:"AES-GCM"},true,["decrypt"]); try{ await open(k); return; }catch(e){ localStorage.removeItem("daybook_k"); } } }catch(e){}
+const KEY="daybook_k:"+location.pathname.replace(/index\.html$/,"");   /* one saved key per trip folder (they share this address) */
+try{ const saved=localStorage.getItem(KEY)||localStorage.getItem("daybook_k"); if(saved){ const k=await crypto.subtle.importKey("jwk",JSON.parse(saved),{name:"AES-GCM"},true,["decrypt"]); try{ await open(k); return; }catch(e){ localStorage.removeItem(KEY); } } }catch(e){}
 $("f").addEventListener("submit",async ev=>{ ev.preventDefault(); const pass=$("p").value; if(!pass) return; $("b").disabled=true; $("e").textContent="Unlocking…";
-  try{ const k=await keyFrom(pass); await crypto.subtle.decrypt({name:"AES-GCM",iv:d(box.iv)},k,d(box.ct)); if($("r").checked){ try{ localStorage.setItem("daybook_k",JSON.stringify(await crypto.subtle.exportKey("jwk",k))); }catch(e){} } await open(k); }
+  try{ const k=await keyFrom(pass); await crypto.subtle.decrypt({name:"AES-GCM",iv:d(box.iv)},k,d(box.ct)); if($("r").checked){ try{ localStorage.setItem(KEY,JSON.stringify(await crypto.subtle.exportKey("jwk",k))); }catch(e){} } await open(k); }
   catch(e){ $("e").textContent=(e&&e.name==="OperationError")?"That passphrase doesn't open it.":"Couldn't load the page – check your connection."; $("b").disabled=false; }
 });
 $("p").focus();

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<title>Hokkaido, merged showcase</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100dvh;background:linear-gradient(#13255a,#31488a 62%,#dfe7f4 62%);color:#101d3f;font:17px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;display:grid;place-items:center;padding:20px}
+main{width:100%;max-width:400px;background:#fff;border-radius:16px;padding:26px 24px 22px;box-shadow:0 14px 40px #0b173c55}
+h1{font-size:30px;line-height:1.1;margin:0 0 14px;text-align:center}.band{height:12px;background:#d2452a;margin:0 -24px 18px}
+p{margin:0 0 16px}label{display:block;font-weight:700;margin-bottom:6px}
+.in{position:relative}input[type=password],input[type=text]{width:100%;font:inherit;padding:13px 74px 13px 14px;border:2px solid #b9c3da;border-radius:12px;background:#fff;color:inherit}
+#s{position:absolute;right:6px;top:6px;height:42px;padding:0 12px;border:0;background:none;font:inherit;font-weight:700;color:#1d3a8a;cursor:pointer}
+#b{width:100%;font:inherit;font-weight:700;font-size:18px;padding:15px;border:0;border-radius:12px;background:#1d3a8a;color:#fff;margin-top:14px;cursor:pointer}#b[disabled]{opacity:.6}
+.k{display:flex;gap:10px;align-items:center;font-weight:400;margin:14px 0 0;min-height:44px}.k input{width:22px;height:22px;margin:0}
+#e{color:#b3261e;font-weight:700;min-height:1.5em;margin:10px 0 0}:focus-visible{outline:3px solid #f0a92c;outline-offset:2px}
+</style>
+</head>
+<body>
+<main>
+<h1>Next stop</h1><div class="band"></div>
+<p id="t">This page is private. Type the trip passphrase once and this phone will remember it.</p>
+<form id="f" autocomplete="off">
+<label for="p">Passphrase</label>
+<div class="in"><input id="p" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false"><button id="s" type="button">Show</button></div>
+<button id="b" type="submit">Open the trip</button>
+<label class="k"><input id="r" type="checkbox" checked> Remember on this phone</label>
+<p id="e" aria-live="polite"></p>
+</form>
+</main>
+<script>
+(async()=>{ const $=i=>document.getElementById(i), d=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)); let box=null; const load=async()=>box||(box=await (await fetch('app.json',{cache:'no-store'})).json());
+const open=async k=>{ const b=await load(), t=new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:d(b.iv)},k,d(b.ct))); document.open(); document.write(t); document.close(); };
+const HERE='daybook_k:'+location.pathname.replace(/index\.html$/,''), UP=HERE.replace(/[^/]+\/$/,'');   /* a phone that opened the trip page one folder up is let in too */
+for(const n of [HERE,UP,'daybook_k']) try{ const s=localStorage.getItem(n); if(s){ await open(await crypto.subtle.importKey('jwk',JSON.parse(s),{name:'AES-GCM'},true,['decrypt'])); return; } }catch(e){}
+$('s').onclick=()=>{ const on=$('p').type==='password'; $('p').type=on?'text':'password'; $('s').textContent=on?'Hide':'Show'; };
+$('f').onsubmit=async ev=>{ ev.preventDefault(); const pass=$('p').value.trim(); if(!pass){ $('e').textContent='Type the passphrase first.'; $('p').focus(); return; } $('b').disabled=true; $('b').textContent='Opening…'; $('e').textContent=''; try{ const b=await load(), base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pass),'PBKDF2',false,['deriveKey']), k=await crypto.subtle.deriveKey({name:'PBKDF2',salt:d(b.salt),iterations:b.iter,hash:'SHA-256'},base,{name:'AES-GCM',length:256},true,['decrypt']); await crypto.subtle.decrypt({name:'AES-GCM',iv:d(b.iv)},k,d(b.ct)); if($('r').checked) try{ localStorage.setItem(HERE,JSON.stringify(await crypto.subtle.exportKey('jwk',k))); }catch(e){} await open(k); }catch(e){ $('e').textContent=e&&e.name==='OperationError'?'That passphrase doesn’t open this page. Check capitals and spaces.':'No connection. Try again when you have signal.'; $('b').disabled=false; $('b').textContent='Open the trip'; $('p').focus(); } };
+})();
+</script>
+</body>
+</html>
